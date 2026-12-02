@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PedalPulse</title>
+<style>
+/* Layout: one centered column, status first, heart rate, then controls */
+:root{--bg:#F1F7F7;--card:#FFFFFF;--ink:#0B2E36;--muted:#4F6F75;--line:#D2E4E5;--teal:#0E8C8C;--mint:#2EC4A6;--red:#D64550;--blue:#2F6FED;--green:#2FA66A;--foot:#0E8C8C;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#071A1F;--card:#0E2A31;--ink:#E6F3F4;--muted:#9FC3C7;--line:#1B4048;--foot:#2EC4A6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#071A1F;--card:#0E2A31;--ink:#E6F3F4;--muted:#9FC3C7;--line:#1B4048;--foot:#2EC4A6;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Calibri,"Segoe UI",Arial,sans-serif;line-height:1.4;padding:20px max(16px,env(safe-area-inset-left,0px)) 28px max(16px,env(safe-area-inset-right,0px))}
+main{max-width:520px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-family:Cambria,Georgia,serif;font-size:30px;margin:0}
+.pill{padding:6px 14px;border-radius:999px;font-weight:700;font-size:14px;background:var(--line);color:var(--ink)}
+.pill.run{background:var(--green);color:#fff}.pill.wait{background:var(--blue);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+svg.foot{width:100%;height:auto;display:block}
+.stat{font-family:Cambria,Georgia,serif;font-size:26px;margin:6px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:12px 0 0}
+.bar i{display:block;height:100%;width:0;background:var(--mint)}
+.hr{display:flex;align-items:center;gap:16px}
+.hr svg{width:56px;height:56px;flex:none;fill:var(--red);transform-origin:50% 55%}
+.hr svg.idle{fill:var(--line)}
+.hr svg.beat{animation:beat 1s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
+@media (prefers-reduced-motion: reduce){.hr svg.beat{animation:none}}
+.hr .num{font-family:Cambria,Georgia,serif;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.hr .unit{font-size:16px;color:var(--muted);margin-left:6px}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+button{border:0;border-radius:12px;color:#fff;font:700 15px Calibri,Arial,sans-serif;padding:16px 6px;min-height:68px;cursor:pointer}
+button small{display:block;font-weight:400;font-size:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.blue{background:var(--blue)}.green{background:var(--green)}.red{background:var(--red)}
+.note{color:var(--muted);font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>PedalPulse</h1>
+  <span id="pill" class="pill" role="status">Connecting</span>
+</header>
+
+<section class="card">
+  <svg class="foot" viewBox="0 0 300 150" role="img" aria-label="Footrest tilt and servo angle">
+    <rect x="140" y="112" width="20" height="30" rx="4" fill="var(--line)"/>
+    <rect x="95" y="140" width="110" height="8" rx="4" fill="var(--line)"/>
+    <g id="plate"><rect x="70" y="104" width="160" height="12" rx="6" fill="var(--foot)"/>
+      <path d="M105 104 L105 78 Q105 70 113 70 L138 70 Q172 74 195 98 L195 104 Z" fill="var(--muted)" opacity=".55"/></g>
+  </svg>
+  <div id="stat" class="stat" aria-live="polite">Waiting for the footrest</div>
+  <p id="detail" class="sub">Connecting to the online link.</p>
+  <div class="bar"><i id="bar"></i></div>
+  <p id="ang" class="sub" style="margin-top:8px">Servo angle: 0&deg;</p>
+</section>
+
+<section class="card hr" aria-label="Heart rate">
+  <svg id="heart" class="idle" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+  <div>
+    <div><span id="hr" class="num">--</span><span class="unit">bpm</span></div>
+    <p id="hrhint" class="sub">Heart rate</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="btns">
+    <button id="b" class="blue" disabled>Blue<small>1 min</small></button>
+    <button id="g" class="green" disabled>Green<small>5 min / hour</small></button>
+    <button id="r" class="red" disabled>Red<small>Stop</small></button>
+  </div>
+</section>
+
+<p class="note">Anyone with this page's link can control the footrest. Heart rate readings are for demonstration, not medical use. Designed to encourage circulation; not claimed to prevent or treat DVT.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+// Must match TOPIC_CMD / TOPIC_STATUS in the ESP32 sketch
+var ID="c9f13d4f0b5ccc97";
+var CMD="pedalpulse/"+ID+"/cmd", STATUS="pedalpulse/"+ID+"/status";
+var ONE_HOUR=3600000;
+function $(i){return document.getElementById(i)}
+function fmt(ms){var s=Math.floor(Math.max(ms,0)/1000),m=Math.floor(s/60);s=s%60;return (m<10?"0":"")+m+":"+(s<10?"0":"")+s}
+
+var linked=false, deviceUp=false, lastMsg=0, d=null;
+
+function setButtons(){["b","g","r"].forEach(function(i){$(i).disabled=!(linked&&deviceUp)})}
+
+function showHeart(hr,note){
+  var h=$("heart");
+  $("hr").textContent=hr>0?hr:"--";
+  $("hrhint").textContent=note;
+  if(hr>0){h.setAttribute("class","beat");h.style.animationDuration=(60/hr).toFixed(2)+"s"}
+  else{h.setAttribute("class","idle");h.style.animationDuration=""}
+}
+
+function render(){
+  var now=Date.now(), pill=$("pill");
+  if(!linked){pill.textContent="Connecting";pill.className="pill";$("stat").textContent="No connection";$("detail").textContent="Reaching the online link. Check your internet.";$("bar").style.width="0%";showHeart(0,"Heart rate");setButtons();return}
+  if(!deviceUp||!d){pill.textContent="Footrest offline";pill.className="pill";$("stat").textContent="Footrest not reachable";$("detail").textContent="Check that it is powered and joined to WiFi.";$("bar").style.width="0%";showHeart(0,"Heart rate");setButtons();return}
+  var age=now-lastMsg, run=d.s===1, wait=d.s===2;
+  var el=run?d.e+age:0, left=run?d.t-el:0, nxt=wait?d.n-age:0;
+  pill.textContent=run?"Moving":wait?"Waiting":"Stopped";
+  pill.className="pill"+(run?" run":wait?" wait":"");
+  $("stat").textContent=run?"Moving feet and ankles":wait?"Resting between sessions":"Resting";
+  $("detail").textContent=run?((d.h?"Hourly mode, 5 minute session, ":"1 minute session, ")+fmt(left)+" left"):wait?"Next session in "+fmt(nxt):"Press a button to begin.";
+  $("bar").style.width=(run?Math.min(100*el/d.t,100):wait?Math.min(100*(ONE_HOUR-nxt)/ONE_HOUR,100):0)+"%";
+  $("ang").innerHTML="Servo angle: "+d.a+"&deg;";
+  $("plate").setAttribute("transform","rotate("+(((d.a||0)-90)*0.3).toFixed(1)+" 150 110)");
+  var hr=d.hr||0;
+  showHeart(hr,hr>0?"Beats per minute":"Place a fingertip lightly on the sensor");
+  setButtons();
+}
+
+var client=mqtt.connect("wss://broker.hivemq.com:8884/mqtt",{reconnectPeriod:2000,connectTimeout:8000,clientId:"web-"+Math.random().toString(16).slice(2,10)});
+client.on("connect",function(){linked=true;client.subscribe(STATUS);render()});
+client.on("close",function(){linked=false;render()});
+client.on("error",function(){});
+client.on("message",function(t,m){
+  var j;try{j=JSON.parse(m.toString())}catch(e){return}
+  if(j.off){deviceUp=false;d=null}
+  else{d=j;deviceUp=true;lastMsg=Date.now()}
+  render();
+});
+
+function send(c){if(linked&&deviceUp)client.publish(CMD,c)}
+$("b").onclick=function(){send("blue")};
+$("g").onclick=function(){send("green")};
+$("r").onclick=function(){send("red")};
+
+setInterval(function(){if(deviceUp&&Date.now()-lastMsg>5000){deviceUp=false;d=null}render()},500);
+render();
+})();
+</script>
+</body>
+</html>
